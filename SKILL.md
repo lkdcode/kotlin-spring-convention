@@ -277,6 +277,7 @@ Controller (Adapter-in)
 | `domains/application/ports/output/validator/validator.md` | Validator — `validateXxx`, Unit, 무조건 throw |
 | `domains/application/ports/output/guard/guard.md` | Guard — `requireXxx`, Unit, 무조건 throw |
 | `domains/application/ports/output/checker/checker.md` | Checker — Boolean 반환, throw 금지 |
+| `domains/application/ports/output/gateway/gateway.md` | Gateway — 외부 동기 연동(API 호출), sealed Outcome 반환, throw 금지 |
 | `domains/adapter/input/rest/common/common.md` | ApiResponse typealias + ApiBody + factory functions |
 | `domains/adapter/input/rest/common/dto.md` | Request / Response DTO + Mapper 규칙 (command/query 공통) |
 | `domains/adapter/input/rest/command/command.md` | REST CommandApi |
