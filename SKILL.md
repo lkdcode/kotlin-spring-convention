@@ -95,6 +95,9 @@ class FooQueryService(private val queryPort: FooQueryPort) : FetchFooUsecase
 | `*Validator` | `Unit` | O | 데이터 유효성 (중복, 존재) |
 | `*Guard` | `Unit` | O | 비즈니스 규칙 (상태 전이, 삭제 조건) |
 | `*Checker` | `Boolean` | X | 복잡한 분기 — 호출부가 처리 |
+| `*Port` (gateway) | sealed `Outcome` | X | 외부 동기 연동(API 호출) — 결과·불가를 Outcome 으로 분기, 절대 throw 안 함 |
+
+> `publisher`/`notifier`/`producer` 가 단방향 **비동기 발행**이면, `gateway` 는 외부를 **동기 호출**해 결과를 받는다. 상세는 `domains/application/ports/output/gateway/gateway.md`.
 
 ---
 
