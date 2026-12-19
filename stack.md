@@ -9,7 +9,7 @@
 | DB | HikariCP |
 | ORM (Command) | JPA — 단순 쓰기 |
 | SQL (Command) | jOOQ — 복잡한 쓰기 |
-| SQL (Query) | jOOQ QueryBuilder — 복잡한 읽기 / JPA 확장함수 — 단순 단건 조회 |
+| SQL (Query) | jOOQ DSLContext — 복잡한 읽기 / JPA 확장함수 — 단순 단건 조회 |
 
 ---
 

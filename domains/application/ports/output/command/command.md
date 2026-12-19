@@ -11,14 +11,15 @@
 
 ```kotlin
 interface FooCommandPort {
-    fun create(model: CreateFooModel): FooId   // 생성 후 ID 필요 시
-    fun create(model: CreateFooModel): Unit    // ID 불필요 시
+    fun create(model: CreateFooModel): FooId
     fun createAll(models: List<CreateFooModel>)
     fun update(id: FooId, model: UpdateFooModel)
     fun delete(id: FooId)
     fun deleteAll(ids: List<FooId>)
 }
 ```
+
+생성 ID를 사용하지 않는 유스케이스에서는 `create`의 반환 타입을 `Unit`으로 정의할 수 있다.
 
 ## 함수 네이밍
 

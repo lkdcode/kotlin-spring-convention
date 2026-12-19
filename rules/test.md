@@ -6,7 +6,7 @@
 
 | 항목 | 기술 |
 |---|---|
-| 테스트 프레임워크 | Kotest (DescribeSpec, BehaviorSpec) |
+| 테스트 프레임워크 | 단위: Kotest (DescribeSpec, BehaviorSpec), 어댑터 통합: JUnit 5 |
 | Assertion | Kotest Matchers (`shouldBe`, `shouldNotBe`) |
 | Mocking | MockK (`mockk`, `every`, `verify`) |
 | 테스트 데이터 | FixtureMonkey + Factory 패턴 |
@@ -60,7 +60,7 @@ class FixtureMonkeyConfig {
 
 ### Factory 패턴
 
-모든 테스트 대상 클래스에 `*Factory.kt` 를 작성.
+테스트 데이터 구성이 반복되면 `*Factory.kt`를 사용한다. 한 곳에서만 사용하는 값이나 실패 조건을 드러내는 작은 입력은 테스트에 직접 선언한다.
 
 ```kotlin
 class CreateFooModelFactory {
@@ -97,7 +97,8 @@ src/test/kotlin/.../domains/foo/
 
 - `companion object` 에 정적 팩토리 메서드
 - 모든 파라미터 nullable + 기본값 null
-- `FixtureMonkeyConfig.giveMeOne()` 으로 랜덤 베이스 생성
+- `FixtureMonkeyConfig.giveMeOne()`으로 기본 값을 채우고, 결과에 영향을 주는 입력은 테스트에서 명시한다.
+- `null` 자체를 검증할 때는 직접 생성하거나 `.copy(field = null)`을 사용한다. 예시 Factory에서 `null` 인자는 기본값 사용을 뜻한다.
 - `data class` → `.copy()`, `class` → 생성자 직접 호출
 - 특수 케이스는 별도 팩토리 메서드: `createDeleted()`, `createGuest()` 등
 
@@ -165,6 +166,13 @@ exception.getApiResponseCode() shouldBe ApiResponseCode.FOO_NOT_FOUND
 | Adapter 단위 | `domains/adapter/test/test.md` | X | X (MockK) |
 | Adapter 통합 | `domains/adapter/test/test.md` | O | O (Testcontainers) |
 | REST API | `domains/adapter/test/test.md` | O (슬라이스) | X |
+
+## 케이스 선택과 재현성
+
+- 도메인 단위 테스트에서는 정책의 정상·경계·거부 조건을 검증한다. 유스케이스 단위 테스트에서는 출력 포트를 대체하고, 반환값과 실패 시 발생하면 안 되는 저장·발행을 검증한다.
+- REST 슬라이스에서는 요청 검증, 상태 코드, 응답 및 오류 매핑을 검증한다. 실제 SQL, 마이그레이션, DB 제약, 롤백은 해당 환경을 갖춘 통합 테스트에서 확인한다.
+- 테스트는 외부 서비스, 실행 순서, 시스템 시각에 의존하지 않도록 구성한다. 시각에 따라 결과가 바뀌는 경로는 고정 `Clock`을 사용한다. 비동기 검증은 고정 시간만큼 기다리는 방식 대신 타임아웃을 둔 조건 확인을 사용한다.
+- 기대 결과는 상태, 응답, 예외 코드 등 관찰 가능한 계약으로 검증한다. 호출 순서나 횟수는 중복 발행 방지처럼 의미 있는 경우에 검증한다.
 
 ---
 

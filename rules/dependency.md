@@ -35,17 +35,14 @@ class FooEventHandler(
 
 ---
 
-## 의존 방향
+## 코드 의존 방향
 
 ```
-adapter/input
-    ↓
-application/ports/input   (UseCase interface)
-application/ports/output  (Port interface)
-    ↓
-adapter/output
-    ↓
-infrastructure (JPA, jOOQ, Kafka producer 등)
+adapter/input        → application/ports/input
+application/service  → application/ports/input (구현)
+application/service  → domain, application/ports/output
+adapter/output       → application/ports/output (구현)
+adapter/output       → infrastructure (JPA, jOOQ, Kafka producer 등)
 ```
 
-adapter 간 직접 의존 금지 — 반드시 포트 인터페이스를 통해 간접 의존.
+실행 시 Spring이 출력 포트에 어댑터 구현체를 주입한다. 호출 흐름은 서비스에서 어댑터로 이어지고, 코드 의존은 서비스와 어댑터에서 포트로 향한다. 어댑터 간 협력이 필요하면 포트 인터페이스를 사용한다.

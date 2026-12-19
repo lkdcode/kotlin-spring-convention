@@ -5,6 +5,12 @@ description: Use when implementing any Kotlin Spring Boot backend feature — CR
 
 # Kotlin Spring Convention (Hexagonal Architecture)
 
+## 작업 흐름
+
+1. 대상 프로젝트의 지침, Gradle 설정, 인접 구현과 테스트를 먼저 확인한다. 프로젝트에 명시된 규칙을 우선 적용한다.
+2. [구현 · 검증 · 코드 리뷰](rules/workflow.md)와 변경 계층의 상세 문서를 읽는다. 변경할 계약, 실패 조건, 검증할 테스트를 정한다.
+3. 구현 후 관련 테스트와 프로젝트의 정적 검사를 실행한다. 리뷰 요청에서는 발견 사항을 영향도 순으로 먼저 제시하고, 파일·라인과 발생 조건을 함께 적는다.
+
 ## Stack
 - Kotlin / JVM 21 / Spring Boot 3.x (WebMVC) / Virtual Thread
 - Command: JPA (단순 저장/수정/삭제) + jOOQ DSLContext (벌크/복잡한 쓰기)
@@ -158,7 +164,7 @@ fun FooJpaRepository.loadById(id: Long): FooJpaEntity =
 
 ---
 
-## 의존 방향 (헥사고날)
+## 호출 흐름 (헥사고날)
 
 ```
 Controller (Adapter-in)
@@ -168,6 +174,8 @@ Controller (Adapter-in)
               → Adapter impl (Adapter-out)
                   → JPA Repository / jOOQ DSLContext
 ```
+
+[코드 의존 방향](rules/dependency.md)에서는 서비스와 출력 어댑터가 모두 출력 포트 인터페이스에 의존한다.
 
 ---
 
@@ -248,10 +256,11 @@ Controller (Adapter-in)
 - `rules/dependency.md` — 구현체 아닌 인터페이스 의존, adapter 간 직접 의존 금지
 - `rules/change-scope.md` — 커밋 범위 규칙, fix/refactor/feat 분리, 부수효과 점검
 - `rules/test.md` — 테스트 공통 규칙 (Kotest, MockK, FixtureMonkey, Testcontainers)
+- `rules/workflow.md` — 변경 범위, 안정성, 코드 품질, 검증, 리뷰
 
 ## Full Reference (상세 규칙)
 
-필요 시 플러그인 루트(`kotlin-spring-convention/`)에서 관련 파일 참조:
+아래 경로는 이 `SKILL.md`가 있는 디렉터리를 기준으로 한다.
 
 | 경로 | 내용 |
 |---|---|

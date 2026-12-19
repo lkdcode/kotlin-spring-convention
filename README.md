@@ -26,7 +26,9 @@ Kotlin + Spring Boot 백엔드 프로젝트를 위한 컨벤션 가이드.
 
 ```
 kotlin-spring-convention/
-├── SKILL.md                ← Claude Code 스킬 진입점
+├── AGENTS.md               ← Codex 프로젝트 지침
+├── CLAUDE.md               ← Claude Code에서 공통 지침 불러오기
+├── SKILL.md                ← 공통 컨벤션 요약 및 상세 문서 색인
 ├── stack.md                ← 기술 스택, Virtual Thread, JPA vs jOOQ
 │
 ├── domains/                ← 헥사고날 아키텍처 계층별 컨벤션
@@ -53,10 +55,24 @@ kotlin-spring-convention/
     ├── build.md            ← Gradle buildSrc, *Libs.kt
     ├── resources.md        ← resources 구조, Flyway, Seed
     ├── change-scope.md     ← 커밋 범위, fix/refactor/feat 분리
-    └── gitignore.md        ← .gitignore 템플릿
+    ├── gitignore.md        ← .gitignore 템플릿
+    ├── test.md             ← 계층별 테스트 선택과 작성 기준
+    └── workflow.md         ← 구현, 안정성, 검증 및 코드 리뷰
 ```
 
-## Claude Code Skill
+## Kotlin Spring 프로젝트에서 사용하기
+
+컨벤션 저장소를 팀에서 정한 경로에 체크아웃한다. 대상 프로젝트의 `AGENTS.md`(Codex) 또는 `CLAUDE.md`(Claude Code)에 아래 지침을 추가한다. 경로는 에이전트가 접근할 수 있는 실제 경로로 바꾼다. 팀 공용 지침에는 저장소 내부 상대 경로를 사용하면 체크아웃 위치가 달라도 같은 지침을 쓸 수 있다.
+
+```markdown
+Kotlin + Spring Boot 구현, 테스트 및 리뷰 시 <컨벤션 저장소 경로>/SKILL.md를 읽는다.
+상세 문서 경로는 SKILL.md가 있는 디렉터리를 기준으로 한다.
+이 프로젝트에 명시된 규칙을 우선 적용한다.
+```
+
+컨벤션 작업 순서와 리뷰 기준은 [구현 · 검증 · 코드 리뷰](rules/workflow.md), 계층별 테스트 선택은 [테스트 공통 규칙](rules/test.md)에서 확인할 수 있다.
+
+### Claude Code 스킬로 사용하기
 
 이 저장소는 [Claude Code](https://claude.com/claude-code) 스킬로 사용할 수 있다.
 
@@ -68,6 +84,4 @@ git clone git@github.com:{owner}/kotlin-spring-convention.git ~/kotlin-spring-co
 ln -s ~/kotlin-spring-convention ~/.claude/skills/kotlin-spring-convention
 ```
 
-등록 후 Claude Code 세션에서 Kotlin Spring 백엔드 작업 시 자동으로 컨벤션이 적용된다.
-
-직접 호출: `/kotlin-spring-convention`
+등록한 뒤 Claude Code에서 `/kotlin-spring-convention`으로 직접 호출할 수 있다.
