@@ -9,7 +9,7 @@ Kotlin + Spring Boot 백엔드 프로젝트를 위한 컨벤션 가이드.
 | 항목 | 기술 |
 |---|---|
 | Language | Kotlin |
-| Runtime | JVM 21 (LTS), Virtual Thread |
+| Runtime | JVM 21 (LTS), 신규 WebMVC 프로젝트는 Virtual Thread 기본 활성화 |
 | Framework | Spring Boot 3.x (WebMVC) |
 | ORM / SQL | JPA + jOOQ DSLContext |
 | DB | MySQL, PostgreSQL, MongoDB |

@@ -13,6 +13,7 @@ description: Use when implementing any Kotlin Spring Boot backend feature — CR
 
 ## Stack
 - Kotlin / JVM 21 / Spring Boot 3.x (WebMVC) / Virtual Thread
+- 신규 Spring Boot 3.2+ / JVM 21+ WebMVC 프로젝트는 가상 스레드를 기본 활성화한다. 기존 프로젝트는 [전환 기준](stack.md#virtual-thread-활성화)을 따른다.
 - Command: JPA (단순 저장/수정/삭제) + jOOQ DSLContext (벌크/복잡한 쓰기)
 - Query: jOOQ DSLContext (복잡한 조회/페이징/JOIN) + JPA 확장함수 (단순 단건 조회)
 - Virtual Thread: `synchronized` 대신 `ReentrantLock` 사용

@@ -5,7 +5,7 @@
 | Language | Kotlin |
 | Runtime | JVM 21 (LTS) |
 | Framework | Spring Boot 3.x (WebMVC) |
-| Thread Model | Virtual Thread (Project Loom) |
+| Thread Model | Virtual Thread (신규 WebMVC 프로젝트 기본 활성화) |
 | DB | HikariCP |
 | ORM (Command) | JPA — 단순 쓰기 |
 | SQL (Command) | jOOQ — 복잡한 쓰기 |
@@ -15,6 +15,8 @@
 
 ## Virtual Thread 활성화
 
+신규 Spring Boot 3.2+ / JVM 21+ WebMVC 프로젝트에서는 공통 `application.yml`에서 가상 스레드를 활성화한다.
+
 ```yaml
 # application.yml
 spring:
@@ -22,6 +24,8 @@ spring:
     virtual:
       enabled: true
 ```
+
+기존 프로젝트는 전환 전후에 동일한 부하를 주고 요청 지연, DB 커넥션 대기, 외부 API 동시 호출 수를 비교한 뒤 활성화한다. 직접 등록한 `Executor`와 스케줄러는 실행 모델을 따로 확인한다. 가상 스레드로 실행되는 스케줄 작업에 의존하는 워커는 JVM이 계속 실행되도록 `spring.main.keep-alive: true`를 설정한다. [Spring Boot 가상 스레드 가이드](https://docs.spring.io/spring-boot/3.3/reference/features/spring-application.html#features.spring-application.virtual-threads)
 
 ---
 
