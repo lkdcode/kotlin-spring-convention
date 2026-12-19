@@ -20,16 +20,12 @@ class ApiWebClient(
             .accept(MediaType.APPLICATION_JSON)
             .retrieve()
             .onStatus({ it.is4xxClientError }) {
-                it.bodyToMono(String::class.java).map { body ->
-                    logInfo("${ApiResponseCode.WEB_CLIENT_IS_4XX_ERROR.message}: $body")
-                    throw ApiException(ApiResponseCode.WEB_CLIENT_IS_4XX_ERROR)
-                }
+                logInfo("외부 API 요청 거절: ${it.statusCode().value()}")
+                Mono.just(ApiException(ApiResponseCode.WEB_CLIENT_IS_4XX_ERROR))
             }
             .onStatus({ it.is5xxServerError }) {
-                it.bodyToMono(String::class.java).map { body ->
-                    logInfo("${ApiResponseCode.WEB_CLIENT_IS_5XX_ERROR.message}: $body")
-                    throw ApiException(ApiResponseCode.WEB_CLIENT_IS_5XX_ERROR)
-                }
+                logInfo("외부 API 응답 실패: ${it.statusCode().value()}")
+                Mono.just(ApiException(ApiResponseCode.WEB_CLIENT_IS_5XX_ERROR))
             }
             .bodyToMono(responseType)
             .block()
@@ -101,7 +97,8 @@ class WebClientConfig(
 
 ## 규칙
 
-- 외부 API 호출은 반드시 `ApiWebClient` 사용 — 직접 `WebClient` 사용 금지
+- WebClient를 사용하는 연동은 `ApiWebClient` 래퍼로 공통 설정을 적용한다. 프로젝트가 `RestClient`를 표준으로 사용하면 동일한 제한 시간과 실패 분류를 적용한다.
+- 시간 제한, 재시도, 서킷브레이커 기준은 [외부 API 장애 대응](resilience.md)을 따른다.
 - 4xx → `WEB_CLIENT_IS_4XX_ERROR`, 5xx → `WEB_CLIENT_IS_5XX_ERROR`
 - 기본 응답: snake_case → `ApiWebClient`
 - camelCase 응답: `ApiWebClientCamelCase`

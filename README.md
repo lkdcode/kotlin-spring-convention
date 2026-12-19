@@ -72,6 +72,8 @@ Kotlin + Spring Boot 구현, 테스트 및 리뷰 시 <컨벤션 저장소 경�
 
 컨벤션 작업 순서와 리뷰 기준은 [구현 · 검증 · 코드 리뷰](rules/workflow.md), 계층별 테스트 선택은 [테스트 공통 규칙](rules/test.md)에서 확인할 수 있다.
 
+운영 경계가 바뀌는 작업에는 [동시성 제어](rules/concurrency.md), [외부 API 장애 대응](framework/api/client/resilience.md), [REST · SSE · WebSocket](framework/api/transport.md)을 적용한다.
+
 ### Claude Code 스킬로 사용하기
 
 이 저장소는 [Claude Code](https://claude.com/claude-code) 스킬로 사용할 수 있다.

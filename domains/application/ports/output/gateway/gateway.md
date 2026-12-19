@@ -11,9 +11,8 @@
 - **위치**: `domains/<name>/application/ports/output/gateway/`, 인터페이스 이름은 `*Port`.
 - **반환**: `sealed interface Outcome` — 성공 / 해당없음 / 불가 등 분기를
   예외가 아닌 **타입**으로 표현한다.
-- **절대 throw 하지 않는다.** 타임아웃·세션 끊김·기능 OFF·부적합 입력 등 모든
-  외부 실패를 Outcome 의 한 갈래로 돌려준다. 호출부(Service)가 `when` 으로 분기해
-  발행/스킵을 결정한다.
+- 예상한 외부 실패는 Outcome으로 반환한다. 연결 실패·타임아웃은 `Unavailable`, 대상 아님·기능 OFF는 `NotApplicable`처럼 호출부가 구분할 수 있게 표현한다. 취소·인터럽트와 코드 결함은 정상적인 연동 실패로 처리하지 않는다.
+- 재시도와 서킷브레이커는 출력 어댑터에서 [외부 API 장애 대응](../../../../../framework/api/client/resilience.md)을 따른다.
 - **캡슐화**: 기능 플래그(enabled)·대상 판정·외부 호출·예외→Outcome 변환을
   모두 어댑터 안에서 처리한다. 포트 시그니처엔 외부 기술이 드러나지 않는다.
 
@@ -51,8 +50,8 @@ class CoupangDeeplinkAdapter(
             val deeplink: String? = /* 외부 동기 호출 */ null
             if (!deeplink.isNullOrBlank()) CoupangDeeplinkOutcome.Generated(deeplink)
             else CoupangDeeplinkOutcome.Unavailable
-        } catch (e: Exception) {
-            // 예외를 전파하지 않고 Outcome 으로 변환한다.
+        } catch (e: ResourceAccessException) {
+            // 전송 실패를 Outcome으로 변환한다. HTTP 응답 오류는 계약에 따라 별도로 분류한다.
             CoupangDeeplinkOutcome.Unavailable
         }
     }
@@ -75,4 +74,4 @@ val affiliateUrl: String? = when (val outcome = coupangDeeplinkPort.resolve(url)
 |---|---|---|---|
 | `*QueryPort` | 내부 DB 조회 | DTO | — |
 | `publisher` / `notifier` / `producer` | 외부 **비동기** 발행 | — | — |
-| **`gateway` (`*Port`)** | 외부 **동기** 호출 | sealed `Outcome` | **X** |
+| **`gateway` (`*Port`)** | 외부 **동기** 호출 | sealed `Outcome` | 예상한 외부 실패는 Outcome |

@@ -101,7 +101,7 @@ class FooQueryService(private val queryPort: FooQueryPort) : FetchFooUsecase
 | `*Validator` | `Unit` | O | 데이터 유효성 (중복, 존재) |
 | `*Guard` | `Unit` | O | 비즈니스 규칙 (상태 전이, 삭제 조건) |
 | `*Checker` | `Boolean` | X | 복잡한 분기 — 호출부가 처리 |
-| `*Port` (gateway) | sealed `Outcome` | X | 외부 동기 연동(API 호출) — 결과·불가를 Outcome 으로 분기, 절대 throw 안 함 |
+| `*Port` (gateway) | sealed `Outcome` | 예상한 외부 실패는 Outcome | 외부 동기 연동(API 호출) — 결과·불가를 Outcome 으로 분기 |
 
 > `publisher`/`notifier`/`producer` 가 단방향 **비동기 발행**이면, `gateway` 는 외부를 **동기 호출**해 결과를 받는다. 상세는 `domains/application/ports/output/gateway/gateway.md`.
 
@@ -253,10 +253,13 @@ Controller (Adapter-in)
 - `rules/build.md` — buildSrc 의존성 관리, *Libs.kt 패턴, gradle/config 주입 방식
 - `rules/resources.md` — resources 디렉토리 구조, 환경별 설정 분리, Flyway 파일 네이밍
 - `rules/code-style.md` — 파라미터 개행, trailing comma, expression body, 어노테이션 순서 등
-- `rules/dependency.md` — 구현체 아닌 인터페이스 의존, adapter 간 직접 의존 금지
+- `rules/dependency.md` — Adapter → Application/Domain, Application → Domain, Domain → Domain
 - `rules/change-scope.md` — 커밋 범위 규칙, fix/refactor/feat 분리, 부수효과 점검
 - `rules/test.md` — 테스트 공통 규칙 (Kotest, MockK, FixtureMonkey, Testcontainers)
 - `rules/workflow.md` — 변경 범위, 안정성, 코드 품질, 검증, 리뷰
+- `rules/concurrency.md` — 조건부 쓰기, 낙관적·비관적 락, 로컬·Redis 락
+- `framework/api/client/resilience.md` — 타임아웃, 재시도, 서킷브레이커, 실패 결과
+- `framework/api/transport.md` — REST·SSE·WebSocket 계약과 운영 기준
 
 ## Full Reference (상세 규칙)
 
@@ -286,7 +289,7 @@ Controller (Adapter-in)
 | `domains/application/ports/output/validator/validator.md` | Validator — `validateXxx`, Unit, 무조건 throw |
 | `domains/application/ports/output/guard/guard.md` | Guard — `requireXxx`, Unit, 무조건 throw |
 | `domains/application/ports/output/checker/checker.md` | Checker — Boolean 반환, throw 금지 |
-| `domains/application/ports/output/gateway/gateway.md` | Gateway — 외부 동기 연동(API 호출), sealed Outcome 반환, throw 금지 |
+| `domains/application/ports/output/gateway/gateway.md` | Gateway — 외부 동기 연동, 예상한 외부 실패를 sealed Outcome으로 변환 |
 | `domains/adapter/input/rest/common/common.md` | ApiResponse typealias + ApiBody + factory functions |
 | `domains/adapter/input/rest/common/dto.md` | Request / Response DTO + Mapper 규칙 (command/query 공통) |
 | `domains/adapter/input/rest/command/command.md` | REST CommandApi |
