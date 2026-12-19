@@ -22,7 +22,7 @@ class FooEventHandler(
 | | `@TransactionalEventListener` | `@EventListener` |
 |---|---|---|
 | 실행 시점 | 트랜잭션 커밋 후 | 이벤트 발행 즉시 |
-| 트랜잭션 롤백 | 영향 없음 | 함께 롤백 |
+| 발행 트랜잭션 롤백 | AFTER_COMMIT 리스너는 실행되지 않음 | 이미 호출된 리스너의 외부 부수 효과는 남을 수 있음 |
 | 사용 시점 | DB 커밋이 보장되어야 할 때 | 트랜잭션 무관한 처리 |
 
 ## 공통 규칙 (event 계층 전체)
@@ -36,4 +36,6 @@ class FooEventHandler(
 
 - 클래스명: `*EventHandler`
 - `@TransactionalEventListener(phase = AFTER_COMMIT)` 권장
-- 실패 시 트랜잭션 롤백 불가 — 별도 보상 처리 필요
+- 발행 시 트랜잭션이 없으면 기본적으로 리스너가 실행되지 않는다.
+- 커밋 이후 유스케이스가 DB에 쓰면 별도 Spring 빈의 공개 서비스 진입점에서 `@Transactional(propagation = Propagation.REQUIRES_NEW)`로 새 트랜잭션을 연다. 후속 실패는 별도 재처리 또는 보상 정책으로 다룬다.
+- 프로세스 중단 후에도 전달해야 하는 이벤트는 원래 DB 변경과 같은 트랜잭션에서 outbox 레코드를 기록한다. [Spring 트랜잭션 이벤트](https://docs.spring.io/spring-framework/docs/6.2.6/javadoc-api/org/springframework/transaction/event/TransactionalEventListener.html)

@@ -297,11 +297,13 @@ flyway {
     password = yml.getFlywayPassword()
     defaultSchema = yml.getFlywaySchema()
     locations     = yml.getFlywayLocations()
-    cleanDisabled = false
+    cleanDisabled = true
 }
 
 tasks.named('flywayMigrate') { dependsOn processResources }
 ```
+
+공통 설정에서는 `clean`을 차단한다. 초기화가 필요한 테스트는 대상 프로젝트가 생성한 일회용 컨테이너 DB에서 실행하며, 공유 프로파일이나 공유 DB 접속 정보를 초기화 경로에 전달하지 않는다. [Flyway Clean 문서](https://documentation.red-gate.com/fd/clean-277578871.html)
 
 ### gradle/config/jooq-config.gradle
 
@@ -416,7 +418,7 @@ dependencies { implementation(JooqLibs.JOOQ_CODEGEN) }
 | 종류 | 위치 | 예시 |
 |---|---|---|
 | 태스크 와이어링 (`dependsOn`) | `build.gradle.kts` | `generateJooq dependsOn flywayMigrate` |
-| 단순 커스텀 태스크 (5줄 이하) | `build.gradle.kts` | `flywayCleanLocal` |
+| 단순 커스텀 태스크 (5줄 이하) | `build.gradle.kts` | 생성 코드 정리 |
 | 복잡/재사용 태스크 | `gradle/tasks/*.gradle` | 환경별 배포 스크립트 |
 
 ```kotlin
@@ -432,19 +434,6 @@ tasks.named("clean") {
     doLast { generated.deleteRecursively() }
 }
 
-// 단순 커스텀 태스크 — build.gradle.kts 에 직접
-tasks.register("flywayCleanLocal") {
-    group = "flyway"
-    description = "Flyway clean + migrate (local)"
-    doLast {
-        org.flywaydb.core.Flyway.configure()
-            .dataSource(localDbUrl, dbUser, dbPassword)
-            .locations("filesystem:src/main/resources/db/migration")
-            .cleanDisabled(false)
-            .load()
-            .also { it.clean(); it.migrate() }
-    }
-}
 ```
 
 ---

@@ -1,5 +1,7 @@
 # adapter/output/command — *CommandAdapter.kt
 
+아래 예제는 생성·수정·삭제 메서드를 구현하는 발췌다. 일괄 작업은 대상 프로젝트의 CommandPort 계약에 따라 구현한다.
+
 ## 단순 쓰기 — JPA
 
 ```kotlin
@@ -9,18 +11,24 @@ class FooCommandAdapter(
     private val mapper: FooCommandMapper,
 ) : FooCommandPort {
 
-    override fun save(model: CreateFooModel) =
-        mapper.convert(model).let { repository.save(it) }
+    override fun create(model: CreateFooModel): FooId {
+        val entity = repository.save(mapper.convert(model))
+        return FooId(requireNotNull(entity.id))
+    }
 
-    override fun update(targetId: Long, model: UpdateFooModel) =
-        repository.loadById(targetId).update(model)
+    override fun update(id: FooId, model: UpdateFooModel) {
+        repository.loadById(id.value).update(model)
+    }
 
-    override fun delete(list: List<Long>) =
-        repository.findAllById(list).forEach { it.delete() }
+    override fun delete(id: FooId) {
+        repository.loadById(id.value).delete()
+    }
 }
 ```
 
 ## 복잡한 쓰기 — jOOQ
+
+아래 벌크 메서드는 어댑터 내부 구현의 예시다. 유스케이스에서 호출할 작업은 출력 포트에 선언한다. JPA와 같은 행을 변경할 때는 flush 시점과 영속성 컨텍스트의 갱신, 버전·감사 필드 반영 여부를 확인한다.
 
 ```kotlin
 @Service
@@ -31,11 +39,13 @@ class FooCommandAdapter(
 ) : FooCommandPort {
 
     // 단순 저장 — JPA + Mapper
-    override fun save(model: CreateFooModel) =
-        mapper.convert(model).let { repository.save(it) }
+    override fun create(model: CreateFooModel): FooId {
+        val entity = repository.save(mapper.convert(model))
+        return FooId(requireNotNull(entity.id))
+    }
 
     // 벌크 UPDATE — jOOQ
-    override fun bulkUpdateStatus(ids: List<Long>, status: String) {
+    fun bulkUpdateStatus(ids: List<Long>, status: String) {
         dsl.update(FOO)
             .set(FOO.STATUS, status)
             .set(FOO.UPDATED_AT, LocalDateTime.now())
@@ -44,7 +54,7 @@ class FooCommandAdapter(
     }
 
     // 조건부 벌크 DELETE — jOOQ
-    override fun deleteByCondition(createdBefore: LocalDateTime) {
+    fun deleteByCondition(createdBefore: LocalDateTime) {
         dsl.deleteFrom(FOO)
             .where(FOO.CREATED_AT.lt(createdBefore))
             .and(FOO.STATUS.eq("INACTIVE"))

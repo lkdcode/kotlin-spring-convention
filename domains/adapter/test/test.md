@@ -31,7 +31,7 @@ class FooCommandAdapterTest : DescribeSpec({
 
     beforeTest { clearMocks(mockRepository, mockMapper) }
 
-    describe("`save` 메서드는") {
+    describe("`create` 메서드는") {
         context("CreateFooModel 이 전달되면") {
             it("Mapper 로 변환 후 저장할 것이다") {
                 // Given
@@ -41,9 +41,10 @@ class FooCommandAdapterTest : DescribeSpec({
                 every { mockRepository.save(any()) } returns entity
 
                 // When
-                adapter.save(model)
+                val result = adapter.create(model)
 
                 // Then
+                result shouldBe FooId(1L)
                 verify(exactly = 1) { mockMapper.convert(model) }
                 verify(exactly = 1) { mockRepository.save(entity) }
             }
@@ -250,14 +251,17 @@ class FooCommandAdapterIntegrationTest : IntegrationTestSupport() {
     @Autowired
     private lateinit var repository: FooJpaRepository
 
+    @PersistenceContext
+    private lateinit var entityManager: EntityManager
+
     @AfterEach
     fun cleanup() {
         repository.deleteAll()
     }
 
     @Nested
-    @DisplayName("`save` 메서드는")
-    inner class Save {
+    @DisplayName("`create` 메서드는")
+    inner class Create {
 
         @Test
         @DisplayName("실제 DB 에 저장할 것이다")
@@ -269,12 +273,13 @@ class FooCommandAdapterIntegrationTest : IntegrationTestSupport() {
             )
 
             // When
-            adapter.save(model)
+            val id = adapter.create(model)
 
             // Then
             val saved = repository.findAll()
             saved shouldHaveSize 1
-            saved.first().name shouldBe "테스트"
+            FooId(requireNotNull(saved.single().id)) shouldBe id
+            saved.single().name shouldBe "테스트"
             saved.first().code shouldBe "TEST001"
         }
     }
@@ -284,6 +289,7 @@ class FooCommandAdapterIntegrationTest : IntegrationTestSupport() {
     inner class Update {
 
         @Test
+        @Transactional
         @DisplayName("실제 DB 의 데이터를 변경할 것이다")
         fun `실제 DB 의 데이터를 변경할 것이다`() {
             // Given
@@ -291,10 +297,13 @@ class FooCommandAdapterIntegrationTest : IntegrationTestSupport() {
             val model = UpdateFooModelFactory.create(name = "변경된 이름")
 
             // When
-            adapter.update(entity.id!!, model)
+            val id = requireNotNull(entity.id)
+            adapter.update(FooId(id), model)
+            entityManager.flush()
+            entityManager.clear()
 
             // Then
-            val updated = repository.findById(entity.id!!).orElseThrow()
+            val updated = repository.findById(id).orElseThrow()
             updated.name shouldBe "변경된 이름"
         }
     }

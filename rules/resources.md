@@ -190,89 +190,11 @@ V020__IDX_users_login_history.sql
 
 ### 개발 워크플로우
 
-#### Local DB 로 개발 (flywayCleanLocal)
+#### 로컬과 공유 환경의 마이그레이션
 
-로컬 DB 에 개발할 때. INIT 파일 수정 + Clean 으로 Migration 파일 최소화.
-
-```
-컬럼 추가 필요 (로컬 개발 중)
-    ↓
-V001__INIT_foo.sql 직접 수정 (ALTER 파일 추가 X)
-    ↓
-./gradlew flywayCleanLocal    ← clean → migrate 재실행
-    ↓
-테이블 처음부터 재생성 → Migration 1개로 유지
-
-DEV 반영 시점
-    ↓
-V{N+1}__ALTER_foo_add_column.sql 추가 (이때만 ALTER)
-```
-
-```kotlin
-// build.gradle.kts
-tasks.register("flywayCleanLocal") {
-    group = "flyway"
-    description = "local DB clean + migrate"
-    doLast {
-        org.flywaydb.core.Flyway.configure()
-            .dataSource(localDbUrl, dbUser, dbPassword)
-            .locations("filesystem:src/main/resources/db/migration")
-            .cleanDisabled(false)
-            .load()
-            .also { it.clean(); it.migrate() }
-    }
-}
-```
-
----
-
-#### DEV DB 에 직접 연결해서 개발
-
-`application-local.yml` 의 datasource 를 DEV DB 로 설정하면, Flyway 가 `flyway_schema_history` 를 읽어 **이미 적용된 migration 은 건너뛰고 새 파일만 자동 실행**.
-
-```
-local 에서 DEV DB 연결
-    ↓
-./gradlew flywayMigrate
-    ↓
-Flyway 가 flyway_schema_history 확인
-    ↓
-V001 ~ V005 이미 적용됨 → 스킵
-V006__INIT_new_table.sql 미적용 → 실행
-    ↓
-jOOQ 코드 생성 (현재 DEV 스키마 기준)
-```
-
-DEV DB 에 연결하면 별도 로컬 DB 없이도 개발 가능. 단, DEV 데이터에 영향을 줄 수 있으므로 주의.
-
----
-
-#### DEV Clean (요주의)
-
-DEV DB clean 은 **모든 데이터가 삭제**되므로 반드시 팀 검토 후 진행.
-
-```kotlin
-tasks.register("flywayCleanDev") {
-    group = "flyway"
-    description = "⚠️ DEV DB clean + migrate — 팀 검토 필요"
-    doLast {
-        // 실행 전 확인 프롬프트
-        print("⚠️ DEV DB 의 모든 데이터가 삭제됩니다. 계속하시겠습니까? (yes/no): ")
-        val input = readLine()
-        if (input?.lowercase() != "yes") {
-            println("취소되었습니다.")
-            return@doLast
-        }
-
-        org.flywaydb.core.Flyway.configure()
-            .dataSource(devDbUrl, dbUser, dbPassword)
-            .locations("filesystem:src/main/resources/db/migration")
-            .cleanDisabled(false)
-            .load()
-            .also { it.clean(); it.migrate() }
-    }
-}
-```
+- 로컬 스키마는 전용 일회용 DB 컨테이너를 다시 만들고 전체 마이그레이션을 적용해 초기화한다. 코드 생성도 이 DB를 기준으로 실행한다.
+- 아직 공유 환경에 적용되지 않은 마이그레이션은 작업 중 수정할 수 있다. 공유 환경에 적용된 파일의 수정은 후속 버전으로 추가한다.
+- 공유 DEV·운영 DB는 배포 절차에서 마이그레이션만 실행한다. 공통 Flyway 설정에서 `clean`을 차단한다.
 
 ### SQL 작성 포맷
 
@@ -346,19 +268,14 @@ COMMENT ON COLUMN foos.deleted_at      IS '소프트 삭제된 시간';
 ### 규칙
 
 - 버전 번호 **3자리** 고정 — `V001`, `V010`, `V100`
-- 버전 번호는 순차 증가, 절대 변경/삭제 금지
-- **로컬 개발**: INIT 파일 직접 수정 + `flywayCleanLocal` — ALTER 파일 축적 방지
-- **DEV DB 직접 연결 개발**: `flyway_schema_history` 기반 자동 진행 — 새 파일만 실행
-- **DEV Clean**: 팀 검토 후 진행, 확인 프롬프트 필수
-- **PROD Clean**: 절대 금지
-- 한 번 DEV 에 반영된 파일 내용 수정 금지 — 새 버전으로 추가
+- 버전 번호는 순차 증가한다. 공유 환경에 반영된 마이그레이션의 번호·내용을 보존한다.
 
 ---
 
 ## db/insert/ — 개발용 벌크 데이터
 
 Flyway migration 과 **별개**. 수동으로 실행하는 개발용 시드 데이터 스크립트.
-`flywayCleanLocal` 이후 개발 환경을 셋업할 때 실행.
+전용 로컬 DB에 마이그레이션을 적용한 뒤 사용한다.
 
 ```
 db/insert/
@@ -382,7 +299,7 @@ I003__system_codes.sql
 ### 사용 흐름
 
 ```
-flywayCleanLocal 실행 (스키마 초기화)
+전용 로컬 DB 생성 및 마이그레이션 적용
     ↓
 DB 툴 또는 스크립트로 insert 파일 수동 실행
     ↓
@@ -393,7 +310,7 @@ DB 툴 또는 스크립트로 insert 파일 수동 실행
 
 - Flyway 가 자동 실행하지 않음 — **수동 실행**
 - 개발/테스트 목적 데이터만 — prod 실서비스 데이터 포함 금지
-- `flywayCleanLocal` 이후 실행 가능 — clean 으로 데이터가 초기화되므로 재삽입 필요 시 활용
+- 대상 DB가 전용 로컬·테스트 환경인지 확인한 뒤 실행한다.
 
 ---
 

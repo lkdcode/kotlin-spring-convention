@@ -16,7 +16,7 @@ description: Use when implementing any Kotlin Spring Boot backend feature — CR
 - 신규 Spring Boot 3.2+ / JVM 21+ WebMVC 프로젝트는 가상 스레드를 기본 활성화한다. 기존 프로젝트는 [전환 기준](stack.md#virtual-thread-활성화)을 따른다.
 - Command: JPA (단순 저장/수정/삭제) + jOOQ DSLContext (벌크/복잡한 쓰기)
 - Query: jOOQ DSLContext (복잡한 조회/페이징/JOIN) + JPA 확장함수 (단순 단건 조회)
-- Virtual Thread: `synchronized` 대신 `ReentrantLock` 사용
+- JVM 21에서 블로킹 작업으로 monitor pinning이 관측되면 임계 구역을 줄이고 필요한 경우 `ReentrantLock`을 검토한다.
 
 ---
 
@@ -97,7 +97,7 @@ class FooQueryService(private val queryPort: FooQueryPort) : FetchFooUsecase
 
 | 인터페이스 | 반환 | throw | 역할 |
 |---|---|---|---|
-| `*CommandPort` | — | — | save / update / delete |
+| `*CommandPort` | `Unit` 또는 도메인 ID 등 계약에 따른 타입 | — | create / update / delete |
 | `*QueryPort` | DTO | — | fetchList / fetchLookupList |
 | `*Validator` | `Unit` | O | 데이터 유효성 (중복, 존재) |
 | `*Guard` | `Unit` | O | 비즈니스 규칙 (상태 전이, 삭제 조건) |

@@ -42,7 +42,7 @@ spring:
 Virtual Thread 는 OS 스레드인 **Carrier Thread** 위에 마운트되어 실행됨.
 Blocking I/O 발생 시 Carrier Thread 에서 언마운트(반환)되어 다른 VT 가 사용 가능.
 
-그러나 `synchronized` 블록 안에서 Blocking 이 발생하면 **Carrier Thread 가 고정(pin)** 됨 — Carrier Thread 수만큼만 동시 처리 가능해져 성능 저하.
+JVM 21에서는 `synchronized` 안의 블로킹 호출이 carrier thread를 고정할 수 있다. JVM 24부터 monitor로 인한 pinning은 JEP 491로 해소됐다. 실행 JDK에서 JFR로 pinning을 확인하고, JVM 21에서 병목을 일으키는 구간은 잠금 범위를 줄이거나 `ReentrantLock`을 검토한다. [OpenJDK JEP 491](https://openjdk.org/jeps/491)
 
 ```kotlin
 // ❌ synchronized — Blocking 중에도 carrier thread 고정
@@ -86,12 +86,7 @@ spring:
 
 **Pool Size 기준**
 
-| 환경 | 권장 `maximum-pool-size` |
-|---|---|
-| 기존 Thread-per-request | 요청 처리 스레드 수와 유사 |
-| Virtual Thread | **DB 서버 CPU 코어 수 × 2~4** 수준 (수백 설정 금지) |
-
-> VT 환경에서 pool-size 를 크게 늘려도 DB 서버가 병목 — 오히려 connection-timeout 을 짧게 해서 빠른 실패가 유리.
+DB의 총 연결 예산에서 운영 연결과 다른 서비스의 몫을 제외하고, 배포 시 최대 인스턴스 수를 기준으로 풀 상한을 잡는다. 부하 테스트에서 커넥션 대기, acquisition timeout, 쿼리 지연과 DB CPU를 함께 측정해 조정한다. 위 YAML의 숫자는 설정 형식을 보여주는 예시다.
 
 ---
 

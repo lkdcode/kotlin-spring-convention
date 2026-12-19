@@ -30,7 +30,7 @@ enum class KafkaTopic {
 
 ## KafkaConsumerConfig
 
-`latest` / `earliest` 두 가지 팩토리 제공. 수동 ack(`MANUAL`) 사용.
+`latest` / `earliest` 두 가지 팩토리 제공. 수동 ACK(`MANUAL_IMMEDIATE`) 사용.
 
 ```kotlin
 @EnableKafka
@@ -38,12 +38,13 @@ enum class KafkaTopic {
 class KafkaConsumerConfig(
     @Value("\${spring.kafka.bootstrap-servers}") private val bootstrapServers: String,
     private val objectMapper: ObjectMapper,
+    private val kafkaTemplate: KafkaTemplate<String, String>,
 ) {
     @Bean(LATEST_KAFKA_LISTENER_CONTAINER_FACTORY)
     fun latestKafkaListenerContainerFactory(): ConcurrentKafkaListenerContainerFactory<String, String> =
         ConcurrentKafkaListenerContainerFactory<String, String>().apply {
             consumerFactory = consumerFactory("latest")
-            containerProperties.ackMode = ContainerProperties.AckMode.MANUAL
+            containerProperties.ackMode = ContainerProperties.AckMode.MANUAL_IMMEDIATE
             setCommonErrorHandler(errorHandler())
             setRecordMessageConverter(StringJsonMessageConverter(objectMapper))
         }
@@ -52,7 +53,7 @@ class KafkaConsumerConfig(
     fun earliestKafkaListenerContainerFactory(): ConcurrentKafkaListenerContainerFactory<String, String> =
         ConcurrentKafkaListenerContainerFactory<String, String>().apply {
             consumerFactory = consumerFactory("earliest")
-            containerProperties.ackMode = ContainerProperties.AckMode.MANUAL
+            containerProperties.ackMode = ContainerProperties.AckMode.MANUAL_IMMEDIATE
             setCommonErrorHandler(errorHandler())
             setRecordMessageConverter(StringJsonMessageConverter(objectMapper))
         }
@@ -71,7 +72,16 @@ class KafkaConsumerConfig(
         )
 
     private fun errorHandler(): CommonErrorHandler =
-        DefaultErrorHandler(FixedBackOff(1000L, 3))
+        DefaultErrorHandler(
+            DeadLetterPublishingRecoverer(kafkaTemplate) { record, _ ->
+                TopicPartition("${record.topic()}.DLT", record.partition())
+            }.apply {
+                setFailIfSendResultIsError(true)
+            },
+            FixedBackOff(1000L, 3),
+        ).apply {
+            setCommitRecovered(true)
+        }
 
     companion object {
         const val LATEST_KAFKA_LISTENER_CONTAINER_FACTORY = "latestKafkaListenerContainerFactory"
@@ -105,6 +115,8 @@ class KafkaProducerConfig(
 }
 ```
 
+이 예제의 DLT 목적지는 원본 토픽 이름에 `.DLT`를 붙이고 원본 파티션을 사용한다. 원본 파티션을 수용할 DLT를 준비하고, DLT 전송이 실패한 레코드의 오프셋이 복구 완료로 커밋되지 않는지 테스트한다. [Spring Kafka 오류 처리](https://docs.spring.io/spring-kafka/reference/3.3/kafka/annotation-error-handling.html)
+
 ## KafkaEventModel + KafkaProducer
 
 발행 시 `KafkaEventModel` 로 토픽/키/페이로드를 묶어 전달.
@@ -128,9 +140,9 @@ class KafkaProducer(
     private val kafkaTemplate: KafkaTemplate<String, String>,
     private val objectMapper: ObjectMapper,
 ) {
-    fun publish(model: KafkaEventModel) {
+    fun publish(model: KafkaEventModel): CompletableFuture<SendResult<String, String>> {
         val json = objectMapper.writeValueAsString(model.payload)
-        kafkaTemplate.send(model.topicStringValue, model.key, json)
+        return kafkaTemplate.send(model.topicStringValue, model.key, json)
     }
 }
 ```
@@ -152,6 +164,6 @@ class KafkaPartitionConfig {
 ## 규칙
 
 - 토픽 이름은 `KafkaTopic` enum 으로만 관리 — 문자열 직접 사용 금지
-- Consumer 는 수동 ack — `ack.acknowledge()` 는 try/catch 밖에서 호출
+- Consumer는 수동 ACK를 사용한다. 처리가 성공한 뒤 ACK하고, 예외는 컨테이너에 전달한다. 커스텀 리스너 팩토리마다 공통 오류 처리기를 연결하고 재시도 및 DLT 정책을 검증한다.
 - Producer 는 `KafkaProducer` 를 통해서만 발행 — `KafkaTemplate` 직접 사용 금지
 - `latest` / `earliest` 선택 기준: `adapter/input/event/kafka/kafka.md` 참조

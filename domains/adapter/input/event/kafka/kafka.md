@@ -17,7 +17,7 @@ kafka/
 
 ## EventListener — *EventListener.kt
 
-수신만 담당. 처리는 Handler 에 위임. `ack.acknowledge()` 는 항상 호출.
+수신만 담당. 처리는 Handler 에 위임. 처리가 성공한 뒤 `ack.acknowledge()`를 호출한다.
 
 ```kotlin
 @Component
@@ -35,12 +35,7 @@ class FooEventListener(
         event: FooTopicEvent,
         ack: Acknowledgment,
     ) {
-        try {
-            fooCreateHandler.handle(event)
-        } catch (e: Exception) {
-            logWarn("🛑 FOO CREATE 실패\n${e.stackTraceToString()}")
-        }
-
+        fooCreateHandler.handle(event)
         ack.acknowledge()
     }
 
@@ -54,12 +49,7 @@ class FooEventListener(
         event: FooTopicEvent,
         ack: Acknowledgment,
     ) {
-        try {
-            fooUpdateHandler.handle(event)
-        } catch (e: Exception) {
-            logWarn("🛑 FOO UPDATE 실패\n${e.stackTraceToString()}")
-        }
-
+        fooUpdateHandler.handle(event)
         ack.acknowledge()
     }
 }
@@ -135,7 +125,7 @@ class KafkaFooGroupIdProperty {
 
 | | `EARLIEST` | `LATEST` |
 |---|---|---|
-| 오프셋 | 처음부터 읽음 | 새 메시지만 읽음 |
+| 유효한 커밋 오프셋이 없을 때 | 보관 중인 가장 오래된 오프셋부터 읽음 | 현재 끝 오프셋부터 읽음 |
 | 사용 | 이력 데이터 처리, 재처리 필요 | 실시간 처리 |
 
 ---
@@ -150,7 +140,8 @@ class KafkaFooGroupIdProperty {
 ## Kafka 규칙
 
 - 클래스명: `*EventListener`
-- `ack.acknowledge()` 는 try/catch 밖 — 예외 발생해도 **항상** 호출
+- DB 쓰기가 있다면 유스케이스가 반환해 커밋이 끝난 후 ACK한다. 처리 예외를 컨테이너에 전달하고, 레코드 오류 처리기에서 재시도 가능 여부와 횟수, DLT 전송 및 복구된 레코드의 오프셋 처리 정책을 설정한다.
+- 통합 테스트는 일시 실패 뒤 재처리, 영구 실패의 DLT 전송, DLT 전송 실패, 커밋 후 ACK 전 중단으로 재전달되는 경우를 검증한다.
 - Listener 는 수신만 — 처리 로직은 Handler 에 위임(delegate)
 - Topic 상수는 `KafkaTopic` 에, Group ID 상수는 `Kafka*GroupIdProperty` 에 선언
 - **멱등성 보장** — 중복 메시지 처리 고려

@@ -1,13 +1,13 @@
 # framework/api/client — ApiWebClient
 
-외부 API 호출 전용 WebClient 래퍼. 4xx/5xx 에러를 `ApiException` 으로 변환.
+외부 API 호출 전용 WebClient 래퍼. HTTP 오류는 `WebClientResponseException`으로 전달한다. Gateway가 상태와 헤더를 읽어 업무 결과로 매핑한다.
 
 ## ApiWebClient (snake_case 응답)
 
 ```kotlin
 @Service
 class ApiWebClient(
-    private val webClient: WebClient,
+    @Qualifier("webClient") private val webClient: WebClient,
 ) {
     fun <T> getRequest(
         url: String,
@@ -19,24 +19,18 @@ class ApiWebClient(
             .headers(headers)
             .accept(MediaType.APPLICATION_JSON)
             .retrieve()
-            .onStatus({ it.is4xxClientError }) {
-                logInfo("외부 API 요청 거절: ${it.statusCode().value()}")
-                Mono.just(ApiException(ApiResponseCode.WEB_CLIENT_IS_4XX_ERROR))
-            }
-            .onStatus({ it.is5xxServerError }) {
-                logInfo("외부 API 응답 실패: ${it.statusCode().value()}")
-                Mono.just(ApiException(ApiResponseCode.WEB_CLIENT_IS_5XX_ERROR))
-            }
             .bodyToMono(responseType)
+            .timeout(Duration.ofSeconds(3))
             .block()
 
     fun <T> getRequest(
         url: String,
         headers: Consumer<HttpHeaders>,
         responseType: Class<T>,
-    ): T? = /* 동일한 구조 */
+    ): T? =
+        getRequest(url, headers, ParameterizedTypeReference.forType<T>(responseType))
 
-    fun <BODY, T> postRequest(
+    fun <BODY : Any, T> postRequest(
         url: String,
         headers: Consumer<HttpHeaders>,
         body: BODY,
@@ -46,11 +40,10 @@ class ApiWebClient(
             .uri(url)
             .headers(headers)
             .contentType(MediaType.APPLICATION_JSON)
-            .bodyValue(body as Any)
+            .bodyValue(body)
             .retrieve()
-            .onStatus({ it.is4xxClientError }) { ... }
-            .onStatus({ it.is5xxServerError }) { ... }
             .bodyToMono(responseType)
+            .timeout(Duration.ofSeconds(3))
             .block()
 }
 ```
@@ -76,9 +69,17 @@ class ApiWebClientCamelCase(
 class WebClientConfig(
     private val objectMapper: ObjectMapper,
 ) {
+    private fun clientConnector(): ReactorClientHttpConnector =
+        ReactorClientHttpConnector(
+            HttpClient.create()
+                .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 1_000)
+                .responseTimeout(Duration.ofSeconds(2)),
+        )
+
     @Bean
     fun webClient(): WebClient =
         WebClient.builder()
+            .clientConnector(clientConnector())
             .codecs { it.defaultCodecs().jackson2JsonDecoder(Jackson2JsonDecoder(objectMapper)) }
             .build()
 
@@ -86,6 +87,7 @@ class WebClientConfig(
     @Bean("camelCaseWebClient")
     fun camelCaseWebClient(): WebClient =
         WebClient.builder()
+            .clientConnector(clientConnector())
             .codecs {
                 it.defaultCodecs().jackson2JsonDecoder(
                     Jackson2JsonDecoder(ObjectMapper().apply { propertyNamingStrategy = PropertyNamingStrategies.LOWER_CAMEL_CASE })
@@ -99,7 +101,7 @@ class WebClientConfig(
 
 - WebClient를 사용하는 연동은 `ApiWebClient` 래퍼로 공통 설정을 적용한다. 프로젝트가 `RestClient`를 표준으로 사용하면 동일한 제한 시간과 실패 분류를 적용한다.
 - 시간 제한, 재시도, 서킷브레이커 기준은 [외부 API 장애 대응](resilience.md)을 따른다.
-- 4xx → `WEB_CLIENT_IS_4XX_ERROR`, 5xx → `WEB_CLIENT_IS_5XX_ERROR`
+- Gateway에서 HTTP 상태와 `Retry-After`를 해석한다. 오류 응답 객체나 본문을 그대로 로깅하지 않는다. 예제 시간은 호출 1회의 값이며, 재시도를 적용할 때는 백오프를 포함한 전체 작업의 기한을 별도로 적용한다.
 - 기본 응답: snake_case → `ApiWebClient`
 - camelCase 응답: `ApiWebClientCamelCase`
 - `.block()` 사용 — Spring MVC + Virtual Thread 환경에서 블로킹 허용
